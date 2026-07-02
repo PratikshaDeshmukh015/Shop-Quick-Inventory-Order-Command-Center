@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ShopQuick Inventory & Orders</title>
+    <style>
+      :root { color-scheme: light; }
+      body { font-family: Arial, sans-serif; margin: 0; background: linear-gradient(135deg, #eef4ff, #f8fbff); color: #14213d; }
+      .container { max-width: 1100px; margin: 0 auto; padding: 2rem; }
+      .hero { background: white; border-radius: 20px; padding: 2rem; box-shadow: 0 14px 30px rgba(20, 33, 61, 0.08); }
+      .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-top: 1.2rem; }
+      .stat { background: #14213d; color: white; padding: 1rem; border-radius: 16px; }
+      .grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 1rem; margin-top: 1rem; }
+      .card { background: white; border-radius: 18px; padding: 1.2rem; box-shadow: 0 10px 25px rgba(20, 33, 61, 0.06); }
+      table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; }
+      th, td { text-align: left; padding: 0.7rem; border-bottom: 1px solid #e8eefc; }
+      .pill { display: inline-block; padding: 0.3rem 0.7rem; border-radius: 999px; background: #e9f6ef; color: #166534; font-size: 0.85rem; }
+      .recent-orders-title { margin-top: 1rem; }
+      form { display: grid; gap: 0.7rem; }
+      input, select, button { padding: 0.7rem; border-radius: 10px; border: 1px solid #d6e0f5; font-size: 1rem; }
+      button { background: #2563eb; color: white; cursor: pointer; }
+      button:hover { background: #1d4ed8; }
+      @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <section class="hero">
+        <h1>ShopQuick Inventory & Order Command Center</h1>
+        <p>Monitor stock levels, track orders, and keep releases flowing with a secure, containerized workflow.</p>
+        <div class="stats">
+          <div class="stat"><strong id="inventory-count">0</strong><br/>Inventory Items</div>
+          <div class="stat"><strong id="order-count">0</strong><br/>Orders</div>
+          <div class="stat"><strong id="pending-count">0</strong><br/>Pending Orders</div>
+        </div>
+      </section>
+
+      <div class="grid">
+        <div class="card">
+          <h2>Inventory</h2>
+          <table>
+            <thead>
+              <tr><th>SKU</th><th>Name</th><th>Stock</th></tr>
+            </thead>
+            <tbody id="inventory-table"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h2>Create order</h2>
+          <form id="order-form">
+            <input name="orderNumber" placeholder="Order number" required />
+            <input name="customerName" placeholder="Customer name" required />
+            <input name="total" type="number" step="0.01" placeholder="Total" required />
+            <select name="status" title="Order status">
+              <option value="PENDING">Pending</option>
+              <option value="PROCESSING">Processing</option>
+              <option value="COMPLETED">Completed</option>
+            </select>
+            <button type="submit">Create Order</button>
+          </form>
+          <h2 class="recent-orders-title">Recent orders</h2>
+          <table>
+            <thead>
+              <tr><th>Order</th><th>Customer</th><th>Status</th></tr>
+            </thead>
+            <tbody id="orders-table"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      async function loadDashboard() {
+        const [dashboard, inventory, orders] = await Promise.all([
+          fetch('/api/dashboard').then((r) => r.json()),
+          fetch('/api/inventory').then((r) => r.json()),
+          fetch('/api/orders').then((r) => r.json())
+        ]);
+
+        document.getElementById('inventory-count').textContent = dashboard.inventoryCount;
+        document.getElementById('order-count').textContent = dashboard.orderCount;
+        document.getElementById('pending-count').textContent = dashboard.pendingOrders;
+
+        const inventoryRows = inventory.map((item) => `<tr><td>${item.sku}</td><td>${item.name}</td><td>${item.stock}</td></tr>`).join('');
+        document.getElementById('inventory-table').innerHTML = inventoryRows;
+
+        const orderRows = orders.slice(-5).reverse().map((order) => `<tr><td>${order.orderNumber}</td><td>${order.customerName}</td><td><span class="pill">${order.status}</span></td></tr>`).join('');
+        document.getElementById('orders-table').innerHTML = orderRows;
+      }
+
+      document.getElementById('order-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const form = event.target;
+        const payload = {
+          orderNumber: form.orderNumber.value,
+          customerName: form.customerName.value,
+          total: Number(form.total.value),
+          status: form.status.value
+        };
+
+        await fetch('/api/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        form.reset();
+        await loadDashboard();
+      });
+
+      loadDashboard();
+    </script>
+  </body>
+</html>
